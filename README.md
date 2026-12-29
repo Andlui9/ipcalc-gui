@@ -27,3 +27,6 @@ python3 /media/big/Desenvolvimento/ipcalc_gui/src/ipcalc_gui/app.py
 ./build_deb.sh
 dpkg -i dist/ipcalc-gui_0.2.0_all.deb
 ```
+
+## Licença
+Este projeto é distribuído sob a licença **GNU General Public License v3.0 (GPLv3)**. Veja o arquivo [LICENSE](LICENSE) para mais detalhes.

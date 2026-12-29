@@ -17,6 +17,8 @@ cp "${APP_DIR}/src/ipcalc_gui/app.py" "${STAGE}/opt/${PKG_NAME}/app.py"
 chmod 755 "${STAGE}/opt/${PKG_NAME}/app.py"
 ln -s "/opt/${PKG_NAME}/app.py" "${STAGE}/usr/local/bin/ipcalc-gui"
 cp "${APP_DIR}/packaging/usr/share/applications/ipcalc-gui.desktop" "${STAGE}/usr/share/applications/"
+mkdir -p "${STAGE}/usr/share/icons/hicolor/scalable/apps"
+cp "${APP_DIR}/packaging/usr/share/icons/hicolor/scalable/apps/ipcalc-gui.svg" "${STAGE}/usr/share/icons/hicolor/scalable/apps/"
 
 cat << 'CTRL' > "${STAGE}/DEBIAN/control"
 Package: ipcalc-gui
