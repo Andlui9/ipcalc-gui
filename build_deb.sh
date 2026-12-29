@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-VERSION="0.1.0"
+VERSION="0.2.0"
 PKG_NAME="ipcalc-gui"
 APP_DIR="/media/big/Desenvolvimento/ipcalc_gui"
 STAGE="${APP_DIR}/build/${PKG_NAME}_${VERSION}_all"
@@ -20,7 +20,7 @@ cp "${APP_DIR}/packaging/usr/share/applications/ipcalc-gui.desktop" "${STAGE}/us
 
 cat << 'CTRL' > "${STAGE}/DEBIAN/control"
 Package: ipcalc-gui
-Version: 0.1.0
+Version: 0.2.0
 Section: net
 Priority: optional
 Architecture: all

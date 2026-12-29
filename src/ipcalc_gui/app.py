@@ -11,7 +11,8 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, Gio, Gtk
 
-APP_VERSION = "0.1.0"
+APP_VERSION = "0.2.0"
+
 
 
 def format_ipv4_binary(ip: ipaddress.IPv4Address) -> str:
@@ -132,16 +133,19 @@ class IPCalcWindow(Adw.ApplicationWindow):
             getattr(box, f"set_margin_{m}")(16)
 
         in_group = Adw.PreferencesGroup(
-            title="Entrada (aceita CIDR, ex: 198.19.59.1/24 ou 2001:db8::1/48)"
+            title="Entrada (aceita IPv4, IPv6 ou notação CIDR)"
         )
-        self.an_ip_row = Adw.EntryRow(title="Endereço IP ou CIDR")
-        self.an_ip_row.set_text("198.19.59.1")
+        self.an_ip_row = Adw.EntryRow(title="Endereço IP ou CIDR (ex: 198.19.59.1/24 ou 2001:db8::1/48)")
         self.an_ip_row.connect("changed", lambda *_: self._on_an_ip_changed())
         in_group.add(self.an_ip_row)
 
-        self.an_mask_row = Adw.EntryRow(title="Máscara de Sub-rede (apenas IPv4)")
-        self.an_mask_row.set_text("255.255.255.0")
+        self._syncing_mask = False
+        self.an_mask_row = Adw.EntryRow(title="Máscara de Sub-rede IPv4 (setas ↑/→ aumentam, ↓/← diminuem)")
         self.an_mask_row.connect("changed", lambda *_: self._on_an_mask_changed())
+        key_ctrl = Gtk.EventControllerKey()
+        key_ctrl.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
+        key_ctrl.connect("key-pressed", self._on_mask_key_pressed)
+        self.an_mask_row.add_controller(key_ctrl)
         in_group.add(self.an_mask_row)
 
         self.an_prefix_row = Adw.SpinRow.new_with_range(0, 128, 1)
@@ -181,7 +185,30 @@ class IPCalcWindow(Adw.ApplicationWindow):
                 pass
         self._update_analyzer()
 
+    def _on_mask_key_pressed(self, _ctrl, keyval, _keycode, _state):
+        if keyval in (Gdk.KEY_Up, Gdk.KEY_Right):
+            delta = 1
+        elif keyval in (Gdk.KEY_Down, Gdk.KEY_Left):
+            delta = -1
+        else:
+            return False
+
+        cur = int(self.an_prefix_row.get_value())
+        new_p = max(0, min(32, cur + delta))
+        if new_p != cur:
+            self._syncing_mask = True
+            try:
+                self.an_prefix_row.set_value(new_p)
+                net = ipaddress.IPv4Network(f"0.0.0.0/{new_p}")
+                self.an_mask_row.set_text(str(net.netmask))
+            finally:
+                self._syncing_mask = False
+            self._update_analyzer()
+        return True
+
     def _on_an_mask_changed(self):
+        if getattr(self, "_syncing_mask", False):
+            return
         mask_txt = self.an_mask_row.get_text().strip()
         if not mask_txt:
             return
@@ -193,29 +220,45 @@ class IPCalcWindow(Adw.ApplicationWindow):
             pass
 
     def _set_group_rows(self, group: Adw.PreferencesGroup, cache: list, items: list):
-        for r in cache:
-            group.remove(r)
-        cache.clear()
-        for title, val, mono in items:
-            row = Adw.ActionRow(title=title)
-            lbl = Gtk.Label(label=val, selectable=True, xalign=1)
-            lbl.set_wrap(True)
-            if mono:
-                lbl.add_css_class("mono")
-            btn = Gtk.Button(icon_name="edit-copy-symbolic", valign=Gtk.Align.CENTER)
-            btn.add_css_class("flat")
-            btn.set_tooltip_text("Copiar")
-            btn.connect("clicked", lambda _b, v=val: self._copy(v))
-            row.add_suffix(lbl)
-            row.add_suffix(btn)
-            group.add(row)
-            cache.append(row)
+        for i, (title, val, mono) in enumerate(items):
+            if i < len(cache):
+                row, lbl, state = cache[i]
+                row.set_title(title)
+                lbl.set_text(val)
+                if mono:
+                    lbl.add_css_class("mono")
+                else:
+                    lbl.remove_css_class("mono")
+                state["val"] = val
+                row.set_visible(True)
+            else:
+                row = Adw.ActionRow(title=title)
+                lbl = Gtk.Label(label=val, selectable=True, xalign=1)
+                lbl.set_wrap(True)
+                if mono:
+                    lbl.add_css_class("mono")
+                state = {"val": val}
+                btn = Gtk.Button(icon_name="edit-copy-symbolic", valign=Gtk.Align.CENTER)
+                btn.add_css_class("flat")
+                btn.set_tooltip_text("Copiar")
+                btn.connect("clicked", lambda _b, s=state: self._copy(s["val"]))
+                row.add_suffix(lbl)
+                row.add_suffix(btn)
+                group.add(row)
+                cache.append((row, lbl, state))
+        for j in range(len(items), len(cache)):
+            cache[j][0].set_visible(False)
 
     def _update_analyzer(self):
         raw = self.an_ip_row.get_text().strip()
         ip_part = raw.split("/")[0].strip()
         if not ip_part:
             self.an_err_label.set_visible(False)
+            self.an_mask_row.set_sensitive(True)
+            self.an_out_group.set_visible(False)
+            self.an_rep_group.set_visible(False)
+            self._set_group_rows(self.an_out_group, self._an_out_rows, [])
+            self._set_group_rows(self.an_rep_group, self._an_rep_rows, [])
             return
         try:
             ip = ipaddress.ip_address(ip_part)
@@ -284,6 +327,8 @@ class IPCalcWindow(Adw.ApplicationWindow):
                 ("Rede (Binário)", format_ipv6_binary(first), True),
             ]
 
+        self.an_out_group.set_visible(True)
+        self.an_rep_group.set_visible(True)
         self._set_group_rows(self.an_out_group, self._an_out_rows, out_items)
         self._set_group_rows(self.an_rep_group, self._an_rep_rows, rep_items)
 
@@ -296,10 +341,8 @@ class IPCalcWindow(Adw.ApplicationWindow):
             getattr(box, f"set_margin_{m}")(16)
 
         group = Adw.PreferencesGroup(title="Converter intervalo em prefixos CIDR agregados")
-        self.rg_start = Adw.EntryRow(title="IP Inicial")
-        self.rg_start.set_text("198.19.59.0")
-        self.rg_end = Adw.EntryRow(title="IP Final")
-        self.rg_end.set_text("198.19.59.255")
+        self.rg_start = Adw.EntryRow(title="IP Inicial (ex: 198.19.59.0 ou 2001:db8::)")
+        self.rg_end = Adw.EntryRow(title="IP Final (ex: 198.19.59.255 ou 2001:db8::ffff)")
         group.add(self.rg_start)
         group.add(self.rg_end)
 
@@ -360,7 +403,6 @@ class IPCalcWindow(Adw.ApplicationWindow):
 
         group = Adw.PreferencesGroup(title="Dividir bloco CIDR em sub-redes")
         self.sn_input = Adw.EntryRow(title="Bloco CIDR (ex: 198.19.59.0/24 ou 2001:db8::/48)")
-        self.sn_input.set_text("198.19.59.0/24")
         group.add(self.sn_input)
 
         self.sn_prefix = Adw.SpinRow.new_with_range(0, 128, 1)
