@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=IP Calculator
+Comment=Calculadora moderna de sub-redes IPv4 e IPv6
+Exec=/usr/local/bin/ipcalc-gui
+Icon=preferences-system-network
+Terminal=false
+Type=Application
+Categories=Network;Utility;
+Keywords=ip;cidr;ipv4;ipv6;subnet;mascara;rede;
