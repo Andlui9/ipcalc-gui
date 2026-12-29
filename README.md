@@ -30,3 +30,5 @@ dpkg -i dist/ipcalc-gui_0.2.0_all.deb
 
 ## Licença
 Este projeto é distribuído sob a licença **GNU General Public License v3.0 (GPLv3)**. Veja o arquivo [LICENSE](LICENSE) para mais detalhes.
+
+> **Isenção de responsabilidade:** Este software é fornecido "no estado em que se encontra", **sem qualquer garantia**, expressa ou implícita. Os autores e mantenedores **não assumem nenhuma responsabilidade** pelo funcionamento, precisão dos cálculos ou quaisquer danos diretos ou indiretos decorrentes do uso deste programa. Consulte as seções 15 e 16 da [GNU General Public License v3.0](LICENSE) para mais detalhes.
